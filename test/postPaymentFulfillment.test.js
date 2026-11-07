@@ -15,11 +15,11 @@ test("approved 37-service ladder represents every whole USD amount from $6-$200"
   }
 });
 
-test("post-payment amount gate rejects cents and out-of-range totals", () => {
+test("post-payment amount gate accepts cents and rejects out-of-range totals", () => {
   assert.equal(validatePostPaymentAmount(600), true);
   assert.equal(validatePostPaymentAmount(20000), true);
-  assert.equal(validatePostPaymentAmount(599), false);
-  assert.equal(validatePostPaymentAmount(601), false);
+  assert.equal(validatePostPaymentAmount(599), true);
+  assert.equal(validatePostPaymentAmount(601), true);
   assert.equal(validatePostPaymentAmount(20100), false);
 });
 
@@ -47,19 +47,24 @@ test("paid approved Payment Link creates itemized invoice and attaches original 
   assert.deepEqual(persisted.map((entry) => entry.status), ["allocating", "delivery_pending"]);
 });
 
-test("invalid cents are refunded idempotently and never invoiced", async () => {
-  let invoiceCalls = 0;
-  const stripe = {
-    invoices: { create: async () => { invoiceCalls += 1; } },
-    refunds: { create: async (_payload, options) => ({ id: "re_1", key: options.idempotencyKey }) },
-  };
-  const persisted = [];
-  const result = await fulfillPaidPaymentLinkSession({ id: "cs_bad", payment_link: "plink_1", payment_status: "paid", currency: "usd", amount_total: 8055, payment_intent: "pi_bad" }, stripe, { allowedPaymentLinkIds: ["plink_1"], products: ladder, persist: async (_session, fields) => persisted.push(fields) });
-  assert.equal(result.status, "refunded_invalid_amount");
-  assert.equal(invoiceCalls, 0);
-  assert.equal(persisted[0].status, "refunded_invalid_amount");
-});
 
 test("unapproved Payment Links are rejected", async () => {
   await assert.rejects(() => fulfillPaidPaymentLinkSession({ id: "cs_x", payment_link: "plink_other", payment_status: "paid", currency: "usd", amount_total: 8000 }, {}, { allowedPaymentLinkIds: ["plink_1"], products: ladder, persist: async () => {} }), /approved permanent Payment Link/);
+});
+for (const total of [501,1580,2010,19999]) test("cent payment retained and invoiced exactly: " + total, async () => {
+  const session = { id: "cs_cent", payment_link: "plink_test", payment_status: "paid", currency: "usd", amount_total: total, customer: "cus_test", payment_intent: "pi_test" };
+  let stored, attached = 0, items = 0, refunded = false;
+  const stripe = {
+    paymentIntents: { retrieve: async () => ({ latest_charge: { paid: true, refunded, amount_refunded: refunded ? total : 0 }, amount_received: total, currency: "usd" }) },
+    checkout: { sessions: { listLineItems: async () => ({ data: [{ price: { product: "prod_original", id: "price_open" }, description: "Original service", quantity: 1, amount_total: total, amount_subtotal: total }] }) } },
+    invoices: { create: async () => ({ id: "in_test" }), finalizeInvoice: async () => ({ id: "in_test" }), attachPayment: async (_, p) => { assert.equal(p.payment_intent, "pi_test"); attached++; }, retrieve: async () => ({ id: "in_test", status: "paid", amount_remaining: 0 }) },
+    invoiceItems: { create: async (p) => { assert.deepEqual(p.price_data, { currency: "usd", product: "prod_original", unit_amount: total }); items++; } }
+  };
+  const options = { allowedPaymentLinkIds: ["plink_test"], persist: async (_, p) => { stored = p; }, lookup: async () => stored };
+  await fulfillPaidPaymentLinkSession(session, stripe, options);
+  await fulfillPaidPaymentLinkSession(session, stripe, options);
+  assert.equal(attached, 1); assert.equal(items, 1);
+  stored = null; refunded = true;
+  assert.equal((await fulfillPaidPaymentLinkSession(session, stripe, options)).ignored, true);
+  assert.equal(items, 1);
 });
