@@ -8,3 +8,8 @@ dist/
 supabase/.temp/
 serve.py
 stripe-automation/
+
+# cloudflare (opennext / wrangler)
+.open-next
+.wrangler
+.dev.vars*

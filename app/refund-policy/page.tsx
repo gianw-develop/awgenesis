@@ -1,12 +1,13 @@
+import Link from "next/link";
 export default function RefundPolicyPage() {
   return (
     <div className="page">
       <header className="legalNav">
-        <a className="brandLogo" href="/">
+        <Link className="brandLogo" href="/">
           <img src="/logo-transparent.png" alt="AWGenesis" width="180" height="30" />
-        </a>
+        </Link>
         <nav className="legalNavLinks">
-          <a href="/">Home</a>
+          <Link href="/">Home</Link>
           <a href="/terms-of-service">Terms</a>
           <a href="/privacy-policy">Privacy</a>
         </nav>

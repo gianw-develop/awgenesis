@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "awgenesis-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "awgenesis-web"
+    }
+  ],
+  "images": {
+    "binding": "IMAGES"
+  },
+  "routes": [
+    { "pattern": "awgenesis.com", "custom_domain": true },
+    { "pattern": "www.awgenesis.com", "custom_domain": true }
+  ],
+  "vars": {
+    "STRIPE_PAYMENT_LINK_IDS": "plink_1URCb1JNxc7LyQus0XdxY6cR,plink_1U6vnVJNxc7LyQus9DfWB1z6",
+    "SUPABASE_URL": "https://zvhbfhqwakyaevipelfi.supabase.co"
+  },
+  "workers_dev": true,
+  "observability": { "enabled": true }
+}
